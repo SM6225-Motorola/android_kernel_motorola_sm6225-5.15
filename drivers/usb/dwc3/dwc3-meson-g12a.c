@@ -947,6 +947,12 @@ static int __maybe_unused dwc3_meson_g12a_resume(struct device *dev)
 			goto err_rearm;
 	}
 
+	if (priv->drvdata->usb_post_init) {
+		ret = priv->drvdata->usb_post_init(priv);
+		if (ret)
+			return ret;
+	}
+
 	return 0;
 
 err_rearm:

@@ -215,6 +215,12 @@ static int fpdt_process_subtable(u64 address, u32 subtable_type)
 		}
 		offset += record_header->length;
 
+		if (!record_header->length) {
+			pr_err(FW_BUG "Zero-length record found in FPTD.\n");
+			result = -EINVAL;
+			goto err;
+		}
+
 		switch (record_header->type) {
 		case RECORD_S3_RESUME:
 			if (record_header->length < sizeof(*record_resume)) {

@@ -515,6 +515,10 @@ static int __init unknown_bootoption(char *param, char *val,
 	if (sysctl_is_alias(param))
 		return 0;
 
+	/* Handle params aliased to sysctls */
+	if (sysctl_is_alias(param))
+		return 0;
+
 	repair_env_string(param, val);
 
 	/* Handle bootloader identifier */
