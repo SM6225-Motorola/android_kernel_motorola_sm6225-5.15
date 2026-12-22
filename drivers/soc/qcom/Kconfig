@@ -19,6 +19,13 @@ config RTWO_DTB
 	help
 		Only include Motorola Rtwo device specific device tree.
 
+config DEVON_DTB
+	depends on MMI_DEVICE_DTBS
+	default n
+	bool "Motorola Mobility Devon Device DTB"
+	help
+		Only include Motorola Devon device specific device tree.
+
 config FOGONA_DTB
     depends on MMI_DEVICE_DTBS
     default n
