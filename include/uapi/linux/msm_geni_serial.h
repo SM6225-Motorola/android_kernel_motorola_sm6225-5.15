@@ -14,4 +14,9 @@
 #define MSM_GENI_SERIAL_TIOCPMPUT	0x54EE	/* PM put */
 #define MSM_GENI_SERIAL_TIOCPMACT	0x54EF	/* PM is active */
 
+/* Codes used by kernel 4.19 (TIOCPMGET/PUT/ACT), still used by its Bluetooth HAL */
+#define MSM_GENI_SERIAL_TIOCPMGET_OLD	0x544D
+#define MSM_GENI_SERIAL_TIOCPMPUT_OLD	0x544E
+#define MSM_GENI_SERIAL_TIOCPMACT_OLD	0x544F
+
 #endif /* __UAPI_LINUX_MSM_GENI_SERIAL_H */
