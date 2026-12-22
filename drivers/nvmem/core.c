@@ -54,6 +54,8 @@ struct nvmem_cell {
 	int			nbits;
 	struct device_node	*np;
 	struct nvmem_device	*nvmem;
+	struct bin_attribute	attr;
+	bool			has_attr;
 	struct list_head	node;
 };
 
@@ -423,8 +425,50 @@ static struct bus_type nvmem_bus_type = {
 	.name		= "nvmem",
 };
 
+/*
+ * As in the 4.19 vendor kernel, expose each cell as a read-only file in the
+ * nvmem device: userspace reads /sys/bus/nvmem/devices/qfprom0/feat_conf*.
+ */
+static ssize_t nvmem_cell_attr_read(struct file *filp, struct kobject *kobj,
+				    struct bin_attribute *attr, char *buf,
+				    loff_t pos, size_t count)
+{
+	size_t len;
+	ssize_t ret;
+	void *data;
+
+	data = nvmem_cell_read(attr->private, &len);
+	if (IS_ERR(data))
+		return PTR_ERR(data);
+
+	ret = memory_read_from_buffer(buf, count, &pos, data, len);
+	kfree(data);
+	return ret;
+}
+
+static void nvmem_cell_attr_add(struct nvmem_cell *cell)
+{
+	struct bin_attribute *attr = &cell->attr;
+	int rval;
+
+	sysfs_bin_attr_init(attr);
+	attr->attr.name = cell->name;
+	attr->attr.mode = 0444;
+	attr->private = cell;
+	attr->size = cell->bytes;
+	attr->read = nvmem_cell_attr_read;
+
+	rval = device_create_bin_file(&cell->nvmem->dev, attr);
+	if (rval)
+		dev_err(&cell->nvmem->dev, "failed to create file for cell %s: %d\n",
+			cell->name, rval);
+	cell->has_attr = !rval;
+}
+
 static void nvmem_cell_drop(struct nvmem_cell *cell)
 {
+	if (cell->has_attr)
+		device_remove_bin_file(&cell->nvmem->dev, &cell->attr);
 	blocking_notifier_call_chain(&nvmem_notifier, NVMEM_CELL_REMOVE, cell);
 	mutex_lock(&nvmem_mutex);
 	list_del(&cell->node);
@@ -447,6 +491,7 @@ static void nvmem_cell_add(struct nvmem_cell *cell)
 	mutex_lock(&nvmem_mutex);
 	list_add_tail(&cell->node, &cell->nvmem->cells);
 	mutex_unlock(&nvmem_mutex);
+	nvmem_cell_attr_add(cell);
 	blocking_notifier_call_chain(&nvmem_notifier, NVMEM_CELL_ADD, cell);
 }
 
