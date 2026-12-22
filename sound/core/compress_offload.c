@@ -162,7 +162,7 @@ static int snd_compr_update_tstamp(struct snd_compr_stream *stream,
 	if (!stream->ops->pointer)
 		return -ENOTSUPP;
 	stream->ops->pointer(stream, tstamp);
-	pr_debug("dsp consumed till %d total %d bytes\n",
+	pr_debug("dsp consumed till %d total %llu bytes\n",
 		tstamp->byte_offset, tstamp->copied_total);
 	if (stream->direction == SND_COMPRESS_PLAYBACK)
 		stream->runtime->total_bytes_transferred = tstamp->copied_total;
@@ -873,6 +873,24 @@ static int snd_compress_wait_for_drain(struct snd_compr_stream *stream)
 	return ret;
 }
 
+static int snd_compr_drain_sync(struct snd_compr_stream *stream, int cmd)
+{
+	int ret;
+
+	mutex_unlock(&stream->device->lock);
+	ret = stream->ops->trigger(stream, cmd);
+	mutex_lock(&stream->device->lock);
+	if (ret)
+		return ret;
+
+	if (cmd == SND_COMPR_TRIGGER_DRAIN)
+		stream->runtime->state = SNDRV_PCM_STATE_DRAINING;
+	stream->partial_drain = false;
+	wake_up(&stream->runtime->sleep);
+
+	return 0;
+}
+
 static int snd_compr_drain(struct snd_compr_stream *stream)
 {
 	int retval;
@@ -888,6 +906,9 @@ static int snd_compr_drain(struct snd_compr_stream *stream)
 	default:
 		break;
 	}
+
+	if (stream->device->sync_drain)
+		return snd_compr_drain_sync(stream, SND_COMPR_TRIGGER_DRAIN);
 
 	retval = stream->ops->trigger(stream, SND_COMPR_TRIGGER_DRAIN);
 	if (retval) {
@@ -949,6 +970,11 @@ static int snd_compr_partial_drain(struct snd_compr_stream *stream)
 	if (stream->next_track == false)
 		return -EPERM;
 
+	if (stream->device->sync_drain) {
+		stream->next_track = false;
+		return snd_compr_drain_sync(stream, SND_COMPR_TRIGGER_PARTIAL_DRAIN);
+	}
+
 	stream->partial_drain = true;
 	retval = stream->ops->trigger(stream, SND_COMPR_TRIGGER_PARTIAL_DRAIN);
 	if (retval) {
@@ -959,6 +985,26 @@ static int snd_compr_partial_drain(struct snd_compr_stream *stream)
 
 	stream->next_track = false;
 	return snd_compress_wait_for_drain(stream);
+}
+
+static int snd_compr_set_next_track_param(struct snd_compr_stream *stream,
+		unsigned long arg)
+{
+	union snd_codec_options codec_options;
+
+	if (!stream->ops->set_next_track_param)
+		return -ENOTTY;
+
+	/* set next track params when stream is running or has been setup */
+	if (stream->runtime->state != SNDRV_PCM_STATE_SETUP &&
+			stream->runtime->state != SNDRV_PCM_STATE_RUNNING)
+		return -EPERM;
+
+	if (copy_from_user(&codec_options, (void __user *)arg,
+				sizeof(codec_options)))
+		return -EFAULT;
+
+	return stream->ops->set_next_track_param(stream, &codec_options);
 }
 
 static long snd_compr_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
@@ -1024,6 +1070,9 @@ static long snd_compr_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
 		break;
 	case _IOC_NR(SNDRV_COMPRESS_NEXT_TRACK):
 		retval = snd_compr_next_track(stream);
+		break;
+	case _IOC_NR(SNDRV_COMPRESS_SET_NEXT_TRACK_PARAM):
+		retval = snd_compr_set_next_track_param(stream, arg);
 		break;
 
 	}

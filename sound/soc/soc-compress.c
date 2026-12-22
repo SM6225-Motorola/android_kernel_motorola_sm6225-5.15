@@ -459,6 +459,21 @@ static int soc_compr_set_metadata(struct snd_compr_stream *cstream,
 	return snd_soc_component_compr_set_metadata(cstream, metadata);
 }
 
+static int soc_compr_set_next_track_param(struct snd_compr_stream *cstream,
+					  union snd_codec_options *codec_options)
+{
+	struct snd_soc_pcm_runtime *rtd = cstream->private_data;
+	struct snd_soc_component *component;
+	int i;
+
+	for_each_rtd_components(rtd, i, component)
+		if (component->driver->compress_ops &&
+		    component->driver->compress_ops->set_next_track_param)
+			return component->driver->compress_ops->set_next_track_param(
+				component, cstream, codec_options);
+
+	return -ENOTTY;
+
 static int soc_compr_get_metadata(struct snd_compr_stream *cstream,
 				  struct snd_compr_metadata *metadata)
 {
@@ -480,6 +495,7 @@ static struct snd_compr_ops soc_compr_ops = {
 	.set_params	= soc_compr_set_params,
 	.set_metadata   = soc_compr_set_metadata,
 	.get_metadata	= soc_compr_get_metadata,
+	.set_next_track_param = soc_compr_set_next_track_param,
 	.get_params	= soc_compr_get_params,
 	.trigger	= soc_compr_trigger,
 	.pointer	= soc_compr_pointer,
@@ -496,6 +512,7 @@ static struct snd_compr_ops soc_compr_dyn_ops = {
 	.get_params	= soc_compr_get_params,
 	.set_metadata   = soc_compr_set_metadata,
 	.get_metadata	= soc_compr_get_metadata,
+	.set_next_track_param = soc_compr_set_next_track_param,
 	.trigger	= soc_compr_trigger_fe,
 	.pointer	= soc_compr_pointer,
 	.ack		= soc_compr_ack,
