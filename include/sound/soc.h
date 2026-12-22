@@ -627,6 +627,10 @@ struct snd_soc_dai_link_component {
 	const char *dai_name;
 };
 
+/* DAI Link Host Mode Support */
+#define SND_SOC_DAI_LINK_NO_HOST		0x1
+#define SND_SOC_DAI_LINK_OPT_HOST		0x2
+
 struct snd_soc_dai_link {
 	/* config - must be set by machine driver */
 	const char *name;			/* Codec name */
@@ -729,6 +733,15 @@ struct snd_soc_dai_link {
 	 * CPU DAI driver stop sequence
 	 */
 	unsigned int stop_dma_first:1;
+
+	/*
+	 * This DAI link can support no host IO (no pcm data is copied to or
+	 * from the host): the data flows between two ports of the DSP.
+	 */
+	unsigned int no_host_mode:2;
+
+	/* DAPM routes, not the link, join the CPU and the codecs of this BE */
+	unsigned int dynamic_be:1;
 
 #ifdef CONFIG_SND_SOC_TOPOLOGY
 	struct snd_soc_dobj dobj; /* For topology */

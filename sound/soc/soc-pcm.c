@@ -766,6 +766,45 @@ config_err:
 	return -EINVAL;
 }
 
+/* Capabilities of a link without host IO; there is no host buffer behind it */
+static const struct snd_pcm_hardware no_host_hardware = {
+	.info			= SNDRV_PCM_INFO_MMAP |
+				  SNDRV_PCM_INFO_MMAP_VALID |
+				  SNDRV_PCM_INFO_INTERLEAVED |
+				  SNDRV_PCM_INFO_PAUSE |
+				  SNDRV_PCM_INFO_RESUME,
+	.formats		= SNDRV_PCM_FMTBIT_S16_LE |
+				  SNDRV_PCM_FMTBIT_S32_LE,
+	.period_bytes_min	= PAGE_SIZE >> 2,
+	.period_bytes_max	= PAGE_SIZE >> 1,
+	.periods_min		= 2,
+	.periods_max		= 4,
+	/*
+	 * Increase the max buffer bytes as PAGE_SIZE bytes is
+	 * not enough to encompass all the scenarios sent by
+	 * userspapce.
+	 */
+	.buffer_bytes_max	= PAGE_SIZE * 4,
+};
+
+static bool soc_pcm_is_hostless(struct snd_soc_pcm_runtime *rtd)
+{
+	return rtd->dai_link->no_host_mode == SND_SOC_DAI_LINK_NO_HOST;
+}
+
+/* Userspace still sees a regular PCM, so give it a buffer nobody reads */
+static int soc_pcm_hostless_alloc(struct snd_pcm_substream *substream,
+				  struct snd_pcm_hw_params *params)
+{
+	int ret;
+
+	substream->dma_buffer.dev.type = SNDRV_DMA_TYPE_CONTINUOUS;
+	substream->dma_buffer.dev.dev = NULL;
+	ret = snd_pcm_lib_malloc_pages(substream, params_buffer_bytes(params));
+
+	return ret < 0 ? ret : 0;
+}
+
 /*
  * Called by ALSA when a PCM substream is opened, the runtime->hw record is
  * then initialized and any private data can be allocated. This also calls
@@ -786,6 +825,9 @@ static int __soc_pcm_open(struct snd_soc_pcm_runtime *rtd,
 	ret = snd_soc_pcm_component_pm_runtime_get(rtd, substream);
 	if (ret < 0)
 		goto err;
+
+	if (soc_pcm_is_hostless(rtd))
+		snd_soc_set_runtime_hwparams(substream, &no_host_hardware);
 
 	ret = soc_pcm_components_open(substream);
 	if (ret < 0)
@@ -961,6 +1003,9 @@ static int soc_pcm_hw_clean(struct snd_soc_pcm_runtime *rtd,
 		snd_soc_dai_hw_free(dai, substream, rollback);
 	}
 
+	if (soc_pcm_is_hostless(rtd))
+		snd_pcm_lib_free_pages(substream);
+
 	return 0;
 }
 
@@ -1003,6 +1048,13 @@ static int __soc_pcm_hw_params(struct snd_soc_pcm_runtime *rtd,
 	ret = soc_pcm_params_symmetry(substream, params);
 	if (ret)
 		goto out;
+
+	/* perform any hw_params fixups */
+	if (soc_pcm_is_hostless(rtd)) {
+		ret = snd_soc_link_be_hw_params_fixup(rtd, params);
+		if (ret < 0)
+			goto out;
+	}
 
 	ret = snd_soc_link_hw_params(substream, params);
 	if (ret < 0)
@@ -1069,6 +1121,11 @@ static int __soc_pcm_hw_params(struct snd_soc_pcm_runtime *rtd,
 	}
 
 	ret = snd_soc_pcm_component_hw_params(substream, params);
+	if (ret < 0)
+		goto out;
+
+	if (soc_pcm_is_hostless(rtd))
+		ret = soc_pcm_hostless_alloc(substream, params);
 out:
 	if (ret < 0) {
 		soc_pcm_hw_clean(rtd, substream, 1);
@@ -2903,6 +2960,14 @@ int soc_new_pcm(struct snd_soc_pcm_runtime *rtd, int num)
 		if (capture)
 			pcm->streams[SNDRV_PCM_STREAM_CAPTURE].substream->private_data = rtd;
 		goto out;
+	}
+
+	/* setup any hostless PCMs - i.e. no host IO is performed */
+	if (rtd->dai_link->no_host_mode) {
+		if (playback)
+			pcm->streams[SNDRV_PCM_STREAM_PLAYBACK].substream->hw_no_buffer = 1;
+		if (capture)
+			pcm->streams[SNDRV_PCM_STREAM_CAPTURE].substream->hw_no_buffer = 1;
 	}
 
 	/* ASoC PCM operations */
