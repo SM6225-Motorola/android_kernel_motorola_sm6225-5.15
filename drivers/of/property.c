@@ -1112,6 +1112,17 @@ static int of_link_to_phandle(struct device_node *con_np,
 	}
 
 	/*
+	 * Motorola's charger manager needs the charger registered before it can
+	 * probe, while the charger only reads the manager's IIO channels later,
+	 * on demand. Enforcing this link deadlocks the whole charging and USB-C
+	 * chain, and the USB controller with it.
+	 */
+	if (of_device_is_compatible(sup_np, "mmi,chrg-manager")) {
+		of_node_put(sup_np);
+		return -ENODEV;
+	}
+
+	/*
 	 * Don't allow linking a device node as a consumer of one of its
 	 * descendant nodes. By definition, a child node can't be a functional
 	 * dependency for the parent node.
