@@ -624,6 +624,15 @@ config MSM_CDSP_LOADER
 	  for platforms that have one.
 	  Say M if you want to enable this module.
 
+config MSM_SUBSYS_COMPAT
+	tristate "msm-4.19 subsystem interface on top of remoteproc"
+	depends on QCOM_RPROC_COMMON
+	help
+	  This provides /sys/bus/msm_subsys and the /dev/subsys_* nodes that
+	  a vendor partition built for msm-4.19 uses to boot the modem. Each
+	  open node holds a vote on the matching remote processor.
+	  Say M if the peripheral manager in use comes from msm-4.19.
+
 config QTI_SYS_PM_VX
 	tristate "Qualcomm Technologies, Inc. (QTI) System PM Violators driver"
 	depends on QCOM_AOSS_QMP
