@@ -386,6 +386,10 @@ struct snd_dec_wma {
 	__u32 reserved;
 } __attribute__((packed, aligned(4)));
 
+struct snd_dec_vorbis {
+	__u32 bit_stream_fmt;
+};
+
 struct snd_dec_alac {
 	__u32 frame_length;
 	__u8 compatible_version;
@@ -395,7 +399,6 @@ struct snd_dec_alac {
 	__u8 kb;
 	__u8 num_channels;
 	__u16 max_run;
-	__u32 max_run;
 	__u32 max_frame_bytes;
 	__u32 avg_bit_rate;
 	__u32 sample_rate;
