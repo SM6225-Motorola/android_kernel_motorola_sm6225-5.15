@@ -1214,8 +1214,11 @@ export MODULES_NSDEPS := $(extmod_prefix)modules.nsdeps
 PHONY += headers
 
 ext-mod-dir := ../sm6225-5.15-modules
-ext-mod-dirs := $(ext-mod-dir)/qcom/opensource/audio-kernel $(ext-mod-dir)/qcom/opensource/display-drivers $(ext-mod-dir)/qcom/opensource/video-kernel $(ext-mod-dir)/nxp/opensource/driver
+ext-mod-dirs := $(ext-mod-dir)/qcom/opensource/audio-kernel $(ext-mod-dir)/qcom/opensource/display-drivers $(ext-mod-dir)/qcom/opensource/video-kernel $(ext-mod-dir)/nxp/opensource/driver $(ext-mod-dir)/qcom/opensource/graphics-kernel
 ext-mod-dirs := $(subst $(srctree)/,,$(ext-mod-dirs))
+
+# Headers of the 4.19 interface, for the HALs. LineageOS searches this path first
+compat-hdr-dirs := $(ext-mod-dir)/qcom/opensource/audio-kernel-devon $(ext-mod-dir)/motorola/uapi-4.19
 
 #Default location for installed headers
 ifeq ($(KBUILD_EXTMOD),)
@@ -1247,6 +1250,9 @@ endif
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)arch/$(SRCARCH)/include/uapi
 	$(Q)for d in $(ext-mod-dirs); do \
 		$(MAKE) $(hdr-inst)=$$d/include/uapi; \
+	done
+	$(Q)set -e; for d in $(compat-hdr-dirs); do \
+		$(MAKE) $(hdr-inst)=$$d/include/uapi dst=usr/audio/include/uapi; \
 	done
 
 # ---------------------------------------------------------------------------

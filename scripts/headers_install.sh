@@ -70,6 +70,9 @@ configs=$(sed -e '
 #
 # The format is <file-name>:<CONFIG-option> in each line.
 config_leak_ignores="
+audio-kernel-devon/include/uapi/sound/audio_effects.h:CONFIG_CACHE
+audio-kernel-devon/include/uapi/sound/audio_effects.h:CONFIG_GET
+audio-kernel-devon/include/uapi/sound/audio_effects.h:CONFIG_SET
 arch/alpha/include/uapi/asm/setup.h:CONFIG_ALPHA_LEGACY_START_ADDRESS
 arch/arc/include/uapi/asm/page.h:CONFIG_ARC_PAGE_SIZE_16K
 arch/arc/include/uapi/asm/page.h:CONFIG_ARC_PAGE_SIZE_4K
